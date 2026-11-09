@@ -7,6 +7,7 @@ Cualquier identificador fuera de catálogo → ConstructorError (HTTP 400).
 import logging
 from datetime import datetime, timedelta
 
+from app.config import DATABASE_CONFIG
 from app.helpers.reportes_catalogo import (
     DIMENSIONES, FILTROS_BUILDER, FUENTE_SCHEMA, FUENTES_SQL,
     GRANOS_TEMPORALES, LIMITE_FILAS, METRICAS, MODULO_BUILDER,
@@ -93,7 +94,9 @@ def _wheres_filtros(cat, filtros_recibidos):
 
 
 def construir_sql(cat, dimension_id, grano, metricas_ids, filtros_recibidos):
-    fuente = FUENTES_SQL[cat['fuente']]
+    # el esquema de seguridad cambia entre producción y los clones *_test
+    esquema_seguridad = DATABASE_CONFIG['seguridad']['database']
+    fuente = FUENTES_SQL[cat['fuente']].format(seg=esquema_seguridad)
     select = [_sql_dimension(dimension_id, grano)]
     group_by = [select[0]]
     for mid in metricas_ids:

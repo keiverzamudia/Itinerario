@@ -4,6 +4,7 @@ from datetime import datetime, timedelta, date
 from flask import Blueprint, Response, render_template, request, jsonify, send_file
 from flask_login import current_user
 from app.helpers.decorators import verificar_acceso
+from app.config import DATABASE_CONFIG
 from app.model.reportes_model import ReporteModel
 from app.helpers.generators.guiones_report import GuionesReport
 from app.helpers.generators.inventario_report import InventarioReport
@@ -270,10 +271,11 @@ def _filtros_tareas(params):
         try:
             from app.model.tarea_model import TareasAsignadasModel
             db = TareasAsignadasModel()._get_db()
+            esquema_seguridad = DATABASE_CONFIG['seguridad']['database']
             with db.cursor() as cur:
                 cur.execute(
                     "SELECT DISTINCT u.id, u.nombre FROM tareas_asignadas ta "
-                    "JOIN seguridad.usuarios u ON u.id = ta.id_usuario "
+                    f"JOIN {esquema_seguridad}.usuarios u ON u.id = ta.id_usuario "
                     "WHERE ta.Estado = %s AND ta.Estatus = 1 ORDER BY u.nombre",
                     (estado,)
                 )

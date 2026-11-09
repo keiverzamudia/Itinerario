@@ -23,7 +23,7 @@ FUENTES_SQL = {
     ),
     'bitacora_actividad': (
         "FROM actividad_usuario au "
-        "JOIN seguridad.usuarios u ON au.usuario_id = u.id"
+        "JOIN {seg}.usuarios u ON au.usuario_id = u.id"
     ),
     'guiones': "FROM guiones g",
     'elementos_guion': (
@@ -37,7 +37,7 @@ FUENTES_SQL = {
     ),
     'asignaciones': (
         "FROM asignaciones_recursos a "
-        "JOIN seguridad.usuarios u ON a.usuario_id = u.id"
+        "JOIN {seg}.usuarios u ON a.usuario_id = u.id"
     ),
     'premios': (
         "FROM premios p2 "
@@ -46,11 +46,11 @@ FUENTES_SQL = {
     'tareas_carga': (
         "FROM tareas_asignadas ta "
         "JOIN tareas t ON ta.id_tarea = t.id_tarea "
-        "JOIN seguridad.usuarios u ON u.id = ta.id_usuario"
+        "JOIN {seg}.usuarios u ON u.id = ta.id_usuario"
     ),
     'patrocinadores': (
         "FROM patrocinadores pa "
-        "LEFT JOIN seguridad.usuarios ue ON ue.id = pa.encargado_id"
+        "LEFT JOIN {seg}.usuarios ue ON ue.id = pa.encargado_id"
     ),
     'usuarios_sistema': "FROM usuarios us",
     'mantenimientos': (

@@ -6,6 +6,7 @@ del antiguo _obtener_datos; verificado contra línea base de previews.
 from datetime import datetime, date, timedelta
 import logging
 
+from app.config import DATABASE_CONFIG
 from app.helpers.reportes_utils import (
     CAMPOS_FECHA,
     _encontrar_fecha_minima,
@@ -465,10 +466,11 @@ def _datos_tareas(filtros, fi, ff):
     tareas = tarea_model.consultar()
     # el nombre del usuario asignado se resuelve en la consulta (antes salía siempre '—')
     db = asign_model._get_db()
+    esquema_seguridad = DATABASE_CONFIG['seguridad']['database']
     with db.cursor() as cur:
         cur.execute(
             "SELECT ta.*, u.nombre AS usuario_nombre FROM tareas_asignadas ta "
-            "JOIN seguridad.usuarios u ON u.id = ta.id_usuario WHERE ta.Estatus = 1"
+            f"JOIN {esquema_seguridad}.usuarios u ON u.id = ta.id_usuario WHERE ta.Estatus = 1"
         )
         asignadas = cur.fetchall()
     datos = []
