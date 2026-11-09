@@ -10,3 +10,16 @@ venv/
 .DS_Store
 instance/*.db
 app/static/reportes/
+
+# Exposición: intermedios y MP4 pesado (entregar aparte o con Git LFS)
+video/audio/
+video/slides/
+video/segmentos/
+video/_sin_subs.mp4
+video/lista.txt
+video/*.mp4
+docs/exposicion/evidencias/
+.coverage
+htmlcov/
+video-remotion/node_modules/
+video-remotion/out/

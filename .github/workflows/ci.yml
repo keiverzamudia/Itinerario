@@ -1,0 +1,105 @@
+name: CI
+
+on:
+  push:
+    branches: [main, master, pruebas, exposicion/curso-ci]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  quality:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+      - run: pip install -r requirements.txt -r requirements-dev.txt
+      - run: ruff check --select E9,F63,F7,F82 app tests
+      - run: pip-audit -r requirements.txt || true
+      - run: bandit -r app -q || true
+
+  tests:
+    runs-on: ubuntu-latest
+    services:
+      mysql:
+        image: mysql:8.0
+        env:
+          MYSQL_ROOT_PASSWORD: root
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -proot"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=30
+    env:
+      SECRET_KEY: test-secret
+      DB_HOST: 127.0.0.1
+      DB_USER: root
+      DB_PASSWORD: root
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+      - run: pip install -r requirements.txt -r requirements-dev.txt
+      - run: pytest -q --junitxml=junit.xml --cov=app --cov-report=xml --cov-report=html
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: reportes-tests
+          path: |
+            junit.xml
+            coverage.xml
+            htmlcov/
+
+  e2e:
+    needs: tests
+    runs-on: ubuntu-latest
+    services:
+      mysql:
+        image: mysql:8.0
+        env:
+          MYSQL_ROOT_PASSWORD: root
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -proot"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=30
+    env:
+      SECRET_KEY: test-secret
+      DB_HOST: 127.0.0.1
+      DB_USER: root
+      DB_PASSWORD: root
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+      - run: pip install -r requirements.txt -r playwright/requirements.txt
+      - run: python -m playwright install --with-deps chromium
+      - run: mysql -h 127.0.0.1 -uroot -proot < estadio_db.sql
+      - run: mysql -h 127.0.0.1 -uroot -proot < seguridad.sql
+      - run: |
+          cd playwright
+          pytest -q
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: reportes-e2e
+          path: |
+            playwright/reporte.html
+            playwright/test-results/
