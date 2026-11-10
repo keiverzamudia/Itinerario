@@ -2,6 +2,18 @@
 
 Regla dura: los tests corren SOLO contra las BDs *_test, clonadas desde los
 .sql de la raíz. Nunca tocan estadio_db / seguridad reales.
+
+Organización (marcadores automáticos por carpeta, ver al final del archivo):
+    unitarias/     -> unit        (sin Flask ni MySQL)
+    integracion/   -> integration (Flask + MySQL de prueba)
+    backend/       -> api         (rutas HTTP/API)
+    humo/          -> smoke       (recorrido mínimo, rápido)
+    interfaz/      -> ui          (Playwright)
+    aceptacion/    -> acceptance  (flujo de negocio completo)
+    rendimiento/   -> perf        (Locust, no lo ejecuta pytest)
+
+Las carpetas integration/api/smoke/acceptance reciben además el marcador
+`db`, que es el que activa la conexión y el app context.
 """
 import os
 import re
@@ -43,8 +55,12 @@ def _aplicar_dump(conn, archivo):
             pass
 
 
-@pytest.fixture(scope='session', autouse=True)
+@pytest.fixture(scope='session')
 def bases_de_prueba():
+    """Clona los dumps en las BDs de test. Solo se ejecuta si un test la pide.
+
+    No es autouse a propósito: `pytest -m unit` debe correr sin MySQL.
+    """
     from dotenv import load_dotenv
     load_dotenv(ROOT / '.env')
     conn = pymysql.connect(client_flag=CLIENT.MULTI_STATEMENTS, **_creds())
@@ -61,7 +77,7 @@ def bases_de_prueba():
 
 
 @pytest.fixture()
-def app(monkeypatch):
+def app(bases_de_prueba, monkeypatch):
     # apunta la config a las BDs de prueba ANTES de crear la app
     from app import config
     for origen, test in TEST_DBS.items():
@@ -82,9 +98,19 @@ def app(monkeypatch):
 
 
 @pytest.fixture(autouse=True)
-def _contexto(app):
-    """Empuja un app context para que las llamadas directas a modelos tengan flask.g."""
-    with app.app_context():
+def _contexto(request):
+    """Empuja un app context solo cuando el test realmente toca Flask o la BD.
+
+    Un test unitario puro no paga el costo de crear la app ni de clonar BDs.
+    """
+    necesita_app = 'app' in request.fixturenames
+    necesita_db = request.node.get_closest_marker('db') is not None
+    if not (necesita_app or necesita_db):
+        yield
+        return
+
+    application = request.getfixturevalue('app')
+    with application.app_context():
         yield
 
 
@@ -139,3 +165,93 @@ def superadmin(client, crear_usuario, login):
     usuario = crear_usuario(rol='Superadmin')
     login(usuario)
     return usuario
+
+
+# ---------------------------------------------------------------------------
+# Datos compartidos del módulo guion
+# ---------------------------------------------------------------------------
+
+@pytest.fixture()
+def crear_guion(app):
+    """Crea un guion (con su fecha de hoy) en estadio_db_test.
+
+    Devuelve el id. Sirve como base para integración, humo y aceptación.
+    """
+    def _crear(nombre='Guion Prueba', estado='borrador', con_fecha=True):
+        from app.database import Database
+        db = Database.get_connection('estadio_db')
+        with db.cursor() as cur:
+            cur.execute(
+                "INSERT INTO guiones (nombre, estado, creado_en, modificado_en, status) "
+                "VALUES (%s, %s, NOW(), NOW(), 1)",
+                (nombre, estado),
+            )
+            guion_id = cur.lastrowid
+            if con_fecha:
+                cur.execute(
+                    "INSERT INTO guion_fechas (guion_id, fecha) VALUES (%s, CURDATE())",
+                    (guion_id,),
+                )
+        return guion_id
+    return _crear
+
+
+@pytest.fixture()
+def crear_guion_completo(app):
+    """Guion + 2 pregame + 2 game en estado `pendiente`."""
+    def _crear(nombre='Guion Completo'):
+        from app.database import Database
+        db = Database.get_connection('estadio_db')
+        with db.cursor() as cur:
+            # regla de negocio: solo UN guion en vivo; cerrar el del test anterior
+            cur.execute("UPDATE guiones SET estado = 'finalizado' WHERE estado = 'en_vivo'")
+            cur.execute(
+                "INSERT INTO guiones (nombre, estado, creado_en, modificado_en, status) "
+                "VALUES (%s, %s, NOW(), NOW(), 1)",
+                (nombre, 'publicado'),
+            )
+            guion_id = cur.lastrowid
+            cur.execute(
+                "INSERT INTO guion_fechas (guion_id, fecha) VALUES (%s, CURDATE())",
+                (guion_id,),
+            )
+            elementos = [
+                ('pregame', None, None, 'Intro música', 30, 'Keiver', 1),
+                ('pregame', None, None, 'Saludo animador', 60, 'Maria', 2),
+                ('game', 1, 'alta', 'Promo especial', 120, 'Keiver', 3),
+                ('game', 1, 'baja', 'Dinámica público', 90, 'Maria', 4),
+            ]
+            for tipo, inning, medio, contenido, dur, encargado, orden in elementos:
+                cur.execute(
+                    "INSERT INTO elementos_guion (guion_id, tipo, hora, inning, medio_inning, "
+                    "contenido, duracion_estimada, encargado, orden, estado) "
+                    "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, 'pendiente')",
+                    (guion_id, tipo, '18:30:00', inning, medio, contenido, dur, encargado, orden),
+                )
+        return guion_id
+    return _crear
+
+
+# ---------------------------------------------------------------------------
+# Marcadores automáticos por carpeta
+# ---------------------------------------------------------------------------
+
+_CARPETAS = {
+    'unitarias': (pytest.mark.unit,),
+    'integracion': (pytest.mark.integration, pytest.mark.db),
+    'backend': (pytest.mark.api, pytest.mark.db),
+    'humo': (pytest.mark.smoke, pytest.mark.db),
+    'interfaz': (pytest.mark.ui,),
+    'aceptacion': (pytest.mark.acceptance, pytest.mark.db),
+}
+
+
+def pytest_collection_modifyitems(config, items):
+    """Asigna el marcador del tipo de prueba según la subcarpeta del archivo."""
+    for item in items:
+        partes = Path(str(item.fspath)).parts
+        for carpeta, marcas in _CARPETAS.items():
+            if carpeta in partes:
+                for marca in marcas:
+                    item.add_marker(marca)
+                break

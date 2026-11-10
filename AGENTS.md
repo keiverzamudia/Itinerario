@@ -86,7 +86,7 @@ CHECKLIST.md             # Tracker completo por fases (fuente de verdad del prog
 - No asumas que existe una librería: revisa `requirements.txt` primero. Nada nuevo sin justificarlo.
 - UI, mensajes, comentarios y commits **en español** (así está todo el proyecto).
 - Las validaciones JS no cuentan: toda escritura valida también en servidor.
-- Los tests corren contra BDs de test (`*_test`), nunca contra las reales. Suite base en `tests/` (conftest clona los `.sql` a `estadio_db_test`/`seguridad_test`); correr con `venv/bin/pytest -q` y ver `CHECKLIST.md`.
+- Los tests corren contra BDs de test (`*_test`), nunca contra las reales. La suite vive en `test/`, con una subcarpeta por tipo: `unitarias/`, `integracion/`, `backend/`, `humo/`, `interfaz/`, `rendimiento/`, `aceptacion/`. El `conftest.py` clona los `.sql` a `estadio_db_test`/`seguridad_test`; `pytest -m unit` corre sin MySQL. Guía completa: `docs/GUIA_MAESTRA_PRUEBAS.md`.
 - No toques `venv/`, `__pycache__/`, `.DS_Store`, `run.py.bak`.
 
 ## Cómo extender (recetas cortas)
@@ -114,6 +114,6 @@ Pendientes OPCIONALES acordados pero diferidos por el usuario ("dejémoslo así 
 
 ## Deudas conocidas (no reintroducirlas, atacarlas al tocar el archivo)
 
-Presencia SocketIO no escala a múltiples workers (dict global en memoria; válido con `-w 1`). Bugs latentes pendientes: branch `resumen` de reportes revienta (`Usuario` no es dict, inalcanzable vía rutas) y `rol_model._asegurar_schema` lanza "Multiple primary key defined" en cada arranque (ruido en logs). Hallazgo del harness de tests: el fixture `_contexto` autouse mantiene un app context vivo y flask_login cachea el usuario en `g._login_user` — al probar con 2+ usuarios hacer `g.pop('_login_user', None)` al cambiar de actor (ver `tests/test_notificaciones.py`).
+Presencia SocketIO no escala a múltiples workers (dict global en memoria; válido con `-w 1`). Bugs latentes pendientes: branch `resumen` de reportes revienta (`Usuario` no es dict, inalcanzable vía rutas) y `rol_model._asegurar_schema` lanza "Multiple primary key defined" en cada arranque (ruido en logs). Hallazgo del harness de tests: el fixture `_contexto` mantiene un app context vivo y flask_login cachea el usuario en `g._login_user` — al probar con 2+ usuarios hacer `g.pop('_login_user', None)` al cambiar de actor (ver `test/integracion/test_notificaciones.py`).
 
 Resueltas históricas (NO reintroducir): SECRET_KEY sin fallback · CORS de sockets cerrado + handshake autenticado · open redirect en `next` · `except Exception` silenciosos (~205 ahora loguean) · bitácora duplicada → `app/helpers/bitacora_helper.py` · `reportes_controller.py` 1.213→533 líneas → `reportes_utils.py` + `reportes_data.py`. Detalle completo en `CHECKLIST.md`.

@@ -11,6 +11,16 @@ venv/
 instance/*.db
 app/static/reportes/
 
+# Cachés de herramientas
+.pytest_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Resultados de Playwright (se regeneran al correr E2E)
+test/interfaz/reporte.html
+test/interfaz/test-results/
+
 # Exposición: intermedios y MP4 pesado (entregar aparte o con Git LFS)
 video/audio/
 video/slides/
@@ -19,7 +29,6 @@ video/_sin_subs.mp4
 video/lista.txt
 video/*.mp4
 docs/exposicion/evidencias/
-.coverage
-htmlcov/
+docs/pruebas/entrega_e2e/
 video-remotion/node_modules/
 video-remotion/out/

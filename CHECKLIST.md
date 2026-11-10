@@ -10,11 +10,11 @@ Referencias verificadas en código; si algo cambió, actualizar esta lista.
 - [x] Validación anti open-redirect de `next` en login (`auth_controller.py`)
 
 ## 🧪 Fase 2 · Tests (red de seguridad)
-- [x] Setup: `pytest` instalado + `tests/conftest.py` (BDs `*_test` clonadas desde los `.sql`, CSRF off, email parcheado)
-- [x] Tests validaciones puras (`ValidacionesMixin`) — `tests/test_validaciones.py`
-- [x] Helpers reportes (`_parsear_fecha`, `_ordenar_datos`, `_filtrar_por_fecha`, `_formatear_tiempo`) — `tests/test_reportes_helpers.py`
-- [x] Tests auth: login ok/fallido, CAPTCHA, sesión única, reset password, validación de `next` — `tests/test_auth.py`
-- [x] Tests permisos: anon → login, sin permiso → rechazo, Superadmin → 200 — `tests/test_permisos.py`
+- [x] Setup: `pytest` instalado + `test/conftest.py` (BDs `*_test` clonadas desde los `.sql`, CSRF off, email parcheado)
+- [x] Tests validaciones puras (`ValidacionesMixin`) — `test/unitarias/test_validaciones.py`
+- [x] Helpers reportes (`_parsear_fecha`, `_ordenar_datos`, `_filtrar_por_fecha`, `_formatear_tiempo`) — `test/unitarias/test_reportes_helpers.py`
+- [x] Tests auth: login ok/fallido, CAPTCHA, sesión única, reset password, validación de `next` — `test/integracion/test_auth.py`
+- [x] Tests permisos: anon → login, sin permiso → rechazo, Superadmin → 200 — `test/backend/test_permisos.py`
 - [ ] Tests transacciones compuestas (contrato+pagos): fallo a mitad → nada escrito
 - [ ] Tests PDFs: bytes empiezan con `%PDF-` por módulo
 - Correr con: `venv/bin/pytest -q` (24 tests verdes al cerrar esta fase). NUNCA contra BDs reales.
@@ -50,7 +50,7 @@ Verificado con 22 tests nuevos (`test_reportes_filtros.py`, `test_reportes_pdf.p
 - [x] Campana global estilo red social (`components/head.html` + `static/js/notificaciones.js`): badge no leídas, dropdown con últimas 15, marcar leída/todas, toast en vivo por SocketIO (`join_room user_<id>` desde sesión, nunca del cliente)
 - [x] API propia del usuario: `GET /notificaciones/api`, `POST /leer` (anti-IDOR), `POST /leer-todas` — solo login requerido
 - [x] Al completar una tarea, su creador recibe notificación `tarea_completada` (+socket); sin auto-notificación
-- [x] Tests: `tests/test_notificaciones.py` (4 casos). Hallazgo del harness: el `_contexto` autouse mantiene un app context y flask_login cachea el usuario en `g._login_user` → al probar con 2 usuarios hay que hacer `g.pop('_login_user', None)` al cambiar de actor
+- [x] Tests: `test/integracion/test_notificaciones.py` (4 casos). Hallazgo del harness: el `_contexto` autouse mantiene un app context y flask_login cachea el usuario en `g._login_user` → al probar con 2 usuarios hay que hacer `g.pop('_login_user', None)` al cambiar de actor
 - Fix menor: helper `_iniciar` de tests ahora devuelve True (suite completa 63/63)
 
 ## 🐛 Bugs latentes descubiertos (pendientes de decisión — tocar backend está prohibido en este módulo)
@@ -61,7 +61,7 @@ Verificado con 22 tests nuevos (`test_reportes_filtros.py`, `test_reportes_pdf.p
 ## 🎬 Rediseño EN VIVO (COMPLETO — según docs/PROMPT_MAESTRO_envivo.md)
 - [x] 9 skills `.opencode/skills/envivo-*` + reglas permanentes en AGENTS.md
 - [x] `vivo.html` reescrito (solo esa vista): header 3 filas móvil, tarjeta hero del elemento en curso con cronómetro+sobretiempo, barra progreso n/m %, chip de conexión CONECTADO/RECONECTANDO/SIN CONEXIÓN, cola offline con CAMBIOS PENDIENTES:n y reconciliación, toasts propios (SweetAlert solo finalizar/errores), aviso "otro operador actualizó", filtro visual por encargado, atajos teclado (Espacio/R solo con `envivo.control`), dark/light con contraste AA, logo existente, prefers-reduced-motion
-- [x] Tests de integración de la vista: `tests/test_envivo_vista.py` (contrato frontend + permisos + sincronización)
+- [x] Tests de integración de la vista: `test/integracion/test_envivo_vista.py` (contrato frontend + permisos + sincronización)
 - Backend/API/DB/SocketIO server modificados para el rediseño: NO
 
 ## ☁️ Fase 5 · Escalabilidad (opcional, solo si cambia el despliegue)

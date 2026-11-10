@@ -8,36 +8,6 @@ import json as jsonlib
 import pytest
 
 
-def _crear_guion_completo(app):
-    """Guion + 2 pregame + 2 game en estadio_db_test. Devuelve guion_id."""
-    with app.app_context():
-        db = __import__('app.database', fromlist=['Database']).Database.get_connection('estadio_db')
-        with db.cursor() as cur:
-            # regla de negocio: solo UN guion en vivo; cerrar el del test anterior
-            cur.execute("UPDATE guiones SET estado = 'finalizado' WHERE estado = 'en_vivo'")
-            cur.execute(
-                "INSERT INTO guiones (nombre, estado, creado_en, modificado_en, status) "
-                "VALUES (%s, %s, NOW(), NOW(), 1)",
-                ('Guion Vista Test', 'publicado')
-            )
-            guion_id = cur.lastrowid
-            cur.execute("INSERT INTO guion_fechas (guion_id, fecha) VALUES (%s, CURDATE())", (guion_id,))
-            elementos = [
-                ('pregame', None, None, 'Intro música', 30, 'Keiver', 1),
-                ('pregame', None, None, 'Saludo animador', 60, 'Maria', 2),
-                ('game', 1, 'alta', 'Promo especial', 120, 'Keiver', 3),
-                ('game', 1, 'baja', 'Dinámica público', 90, 'Maria', 4),
-            ]
-            for tipo, inning, medio, contenido, dur, encargado, orden in elementos:
-                cur.execute(
-                    "INSERT INTO elementos_guion (guion_id, tipo, hora, inning, medio_inning, "
-                    "contenido, duracion_estimada, encargado, orden, estado) "
-                    "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, 'pendiente')",
-                    (guion_id, tipo, '18:30:00', inning, medio, contenido, dur, encargado, orden)
-                )
-        return guion_id
-
-
 def _iniciar(app, guion_id):
     from app.model.en_vivo_model import EnVivoModel
     with app.app_context():
@@ -51,9 +21,9 @@ def test_vista_rechaza_guion_no_en_vivo(client, superadmin):
     assert '/en-vivo/' in resp.headers['Location']
 
 
-def test_vista_renderiza_contrato_frontend(client, app, superadmin):
+def test_vista_renderiza_contrato_frontend(client, app, superadmin, crear_guion_completo):
     """La página contiene los anclajes que el JS rediseñado necesita."""
-    guion_id = _crear_guion_completo(app)
+    guion_id = crear_guion_completo()
     _iniciar(app, guion_id)
 
     resp = client.get(f'/en-vivo/{guion_id}')
@@ -77,9 +47,9 @@ def test_vista_renderiza_contrato_frontend(client, app, superadmin):
     assert 'en_curso' in html
 
 
-def test_espectador_ve_pero_flag_operacion_apagado(client, app, crear_usuario):
+def test_espectador_ve_pero_flag_operacion_apagado(client, app, crear_usuario, crear_guion_completo):
     """Usuario solo con envivo.view: ve la vista pero sin flag de operar; API lo rechaza."""
-    guion_id = _crear_guion_completo(app)
+    guion_id = crear_guion_completo()
     _iniciar(app, guion_id)
 
     usuario = crear_usuario(rol='SoloVer')
@@ -114,8 +84,8 @@ def test_espectador_ve_pero_flag_operacion_apagado(client, app, crear_usuario):
     assert api.status_code == 403
 
 
-def test_sincronizar_operador_funciona(client, app, superadmin):
-    guion_id = _crear_guion_completo(app)
+def test_sincronizar_operador_funciona(client, app, superadmin, crear_guion_completo):
+    guion_id = crear_guion_completo()
     _iniciar(app, guion_id)
 
     with app.app_context():
@@ -147,12 +117,12 @@ def test_sincronizar_operador_funciona(client, app, superadmin):
             assert cur.fetchone()['t'] >= 1
 
 
-def test_relojes_servidor(client, app, superadmin):
+def test_relojes_servidor(client, app, superadmin, crear_guion_completo):
     """El servidor es la única fuente de verdad temporal: inicio_curso por elemento,
     inicio_show del guion, servidor_ahora para compensar relojes de clientes."""
     import time
 
-    guion_id = _crear_guion_completo(app)
+    guion_id = crear_guion_completo()
     assert _iniciar(app, guion_id)
 
     r1 = client.get(f'/en-vivo/api/estado-actual/{guion_id}').get_json()
@@ -204,8 +174,8 @@ def test_relojes_servidor(client, app, superadmin):
             assert cur.fetchone()['t'] == 0
 
 
-def test_vista_expone_relojes_al_template(client, app, superadmin):
-    guion_id = _crear_guion_completo(app)
+def test_vista_expone_relojes_al_template(client, app, superadmin, crear_guion_completo):
+    guion_id = crear_guion_completo()
     _iniciar(app, guion_id)
     html = client.get(f'/en-vivo/{guion_id}').data.decode('utf-8')
     assert 'data-inicio-show="' in html and 'data-servidor-ahora="' in html
@@ -213,8 +183,8 @@ def test_vista_expone_relojes_al_template(client, app, superadmin):
     assert 'showClockChip' in html and 'showClockTxt' in html
 
 
-def test_sincronizar_estado_invalido_rechazado(client, app, superadmin):
-    guion_id = _crear_guion_completo(app)
+def test_sincronizar_estado_invalido_rechazado(client, app, superadmin, crear_guion_completo):
+    guion_id = crear_guion_completo()
     _iniciar(app, guion_id)
     resp = client.post(
         f'/en-vivo/api/sincronizar/{guion_id}',
@@ -223,10 +193,10 @@ def test_sincronizar_estado_invalido_rechazado(client, app, superadmin):
     assert resp.status_code == 200  # filtra inválidos y responde success sin aplicarlos
 
 
-def test_retroceso_cascada_y_bitacora(client, app, superadmin):
+def test_retroceso_cascada_y_bitacora(client, app, superadmin, crear_guion_completo):
     """Contrato del retroceso del frontend: ↩ sobre completado #1 con 2 activo
     debe dejar 1=en_curso y 2=pendiente (cascada), y registrar el reinicio en bitácora."""
-    guion_id = _crear_guion_completo(app)
+    guion_id = crear_guion_completo()
     _iniciar(app, guion_id)
 
     with app.app_context():

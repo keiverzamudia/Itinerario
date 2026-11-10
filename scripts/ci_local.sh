@@ -33,10 +33,10 @@ echo "== 4/7 bandit (informativo) =="
 bandit -r app -q | tee "$EVIDENCIAS/ci/bandit.log" || true
 
 echo "== 5/7 Playwright E2E =="
-if [[ -f playwright/pytest.ini ]]; then
-  (cd playwright && pytest -q | tee "../$EVIDENCIAS/e2e/playwright.log") || true
+if [[ -f test/interfaz/pytest.ini ]]; then
+  E2E=1 pytest -q test/interfaz | tee "$EVIDENCIAS/e2e/playwright.log" || true
 else
-  echo "playwright/ no encontrado; se omite E2E"
+  echo "test/interfaz/ no encontrado; se omite E2E"
 fi
 
 echo "== 6/7 verificar assets del curso y video =="
