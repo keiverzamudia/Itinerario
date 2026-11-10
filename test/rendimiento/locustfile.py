@@ -1,0 +1,74 @@
+"""GU-PF — Prueba de rendimiento del módulo guion con Locust.
+
+No la ejecuta pytest. Se corre aparte, con el servidor levantado:
+
+    venv/bin/locust -f test/rendimiento/locustfile.py --headless \
+        -u 30 -r 5 -t 60s --host http://127.0.0.1:5001
+
+Credenciales: PERF_EMAIL / PERF_PASSWORD (o E2E_EMAIL / E2E_PASSWORD).
+Opcional: PERF_GUION_ID para medir previsualización y estado de EN VIVO.
+
+Criterio de aceptación sugerido (ajustar con el equipo):
+- 0 % de errores HTTP con 30 usuarios concurrentes durante 60 s.
+- p95 del dashboard de guiones por debajo de 800 ms en local.
+"""
+import os
+import re
+
+from locust import HttpUser, between, task
+
+EMAIL = os.environ.get('PERF_EMAIL') or os.environ.get('E2E_EMAIL')
+PASSWORD = os.environ.get('PERF_PASSWORD') or os.environ.get('E2E_PASSWORD')
+GUION_ID = os.environ.get('PERF_GUION_ID')
+
+CAPTCHA = re.compile(r'class="captcha-tile"[\s\S]*?>\s*([A-Za-z0-9])\s*</span>')
+CSRF = re.compile(r'name="csrf_token"[^>]*value="([^"]+)"')
+
+
+class GuionUser(HttpUser):
+    """Un operador que consulta guiones durante el show."""
+
+    wait_time = between(1, 3)
+
+    def on_start(self):
+        if not (EMAIL and PASSWORD):
+            raise RuntimeError('Definir PERF_EMAIL y PERF_PASSWORD para la prueba de carga')
+
+        login = self.client.get('/auth/login')
+        token = CSRF.search(login.text)
+        codigo = ''.join(CAPTCHA.findall(login.text))
+        if not token or len(codigo) != 4:
+            raise RuntimeError('No se pudo leer CSRF/CAPTCHA del login')
+
+        respuesta = self.client.post('/auth/login', data={
+            'csrf_token': token.group(1),
+            'email': EMAIL,
+            'password': PASSWORD,
+            'captcha_text': codigo,
+        })
+        if '/dashboard' not in respuesta.url:
+            raise RuntimeError('Login fallido: revisar credenciales')
+
+    @task(3)
+    def dashboard_guiones(self):
+        self.client.get('/guiones/', name='/guiones/')
+
+    @task(1)
+    def pantalla_crear(self):
+        self.client.get('/guiones/crear', name='/guiones/crear')
+
+    @task(2)
+    def previsualizar(self):
+        if GUION_ID:
+            self.client.get(
+                f'/guiones/previsualizar/{GUION_ID}',
+                name='/guiones/previsualizar/[id]',
+            )
+
+    @task(2)
+    def estado_en_vivo(self):
+        if GUION_ID:
+            self.client.get(
+                f'/en-vivo/api/estado-actual/{GUION_ID}',
+                name='/en-vivo/api/estado-actual/[id]',
+            )
