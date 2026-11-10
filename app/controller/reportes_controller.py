@@ -746,7 +746,7 @@ def eliminar(id):
 
 
 # ──────────────────────────────────────────────
-# CONSTRUCTOR DE REPORTES (arquitectura: docs/ARQUITECTURA_CONSTRUCTOR_REPORTES.md)
+# CONSTRUCTOR DE REPORTES
 # ──────────────────────────────────────────────
 @bp.route('/catalogo/<modulo>', methods=['GET'])
 def catalogo_modulo(modulo):

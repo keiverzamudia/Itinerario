@@ -1,5 +1,9 @@
 # AUDITORÍA DE TESTING — Itinerario
 
+> **Nota (2026-11-10):** documento histórico. Las rutas `tests/` que aparecen
+> aquí ahora viven en `test/` (una carpeta por tipo de prueba). La guía vigente
+> es `docs/pruebas/GUIA_MAESTRA_PRUEBAS.md`.
+
 Fecha: 2026-09-01
 Metodología: Revisión de tests/conftest.py, todos los archivos test_*.py, cobertura
 

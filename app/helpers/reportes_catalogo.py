@@ -2,8 +2,7 @@
 
 Única fuente de verdad de identificadores: todo campo/alias que llega al motor
 SQL (reportes_constructor.py) DEBE existir aquí o se rechaza con 400.
-Arquitectura: docs/ARQUITECTURA_CONSTRUCTOR_REPORTES.md
-Matriz funcional: docs/CATALOGO_REPORTES.md
+La arquitectura y el catálogo funcional están en el historial del proyecto.
 
 Extender un análisis = añadir entradas a estos dicts. Motor y wizard no cambian.
 'resumen' NO tiene constructor: su flujo legado tiene un bug latente conocido

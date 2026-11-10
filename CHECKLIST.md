@@ -58,7 +58,7 @@ Verificado con 22 tests nuevos (`test_reportes_filtros.py`, `test_reportes_pdf.p
 - [ ] branch `resumen` de reportes revienta (`Usuario` no es dict); inalcanzable vía rutas
 - [ ] `rol_model._asegurar_schema` intenta ADD PRIMARY KEY duplicado en cada arranque (visible en logs desde Fase 3)
 
-## 🎬 Rediseño EN VIVO (COMPLETO — según docs/PROMPT_MAESTRO_envivo.md)
+## 🎬 Rediseño EN VIVO (COMPLETO — según el diseño aprobado)
 - [x] 9 skills `.opencode/skills/envivo-*` + reglas permanentes en AGENTS.md
 - [x] `vivo.html` reescrito (solo esa vista): header 3 filas móvil, tarjeta hero del elemento en curso con cronómetro+sobretiempo, barra progreso n/m %, chip de conexión CONECTADO/RECONECTANDO/SIN CONEXIÓN, cola offline con CAMBIOS PENDIENTES:n y reconciliación, toasts propios (SweetAlert solo finalizar/errores), aviso "otro operador actualizó", filtro visual por encargado, atajos teclado (Espacio/R solo con `envivo.control`), dark/light con contraste AA, logo existente, prefers-reduced-motion
 - [x] Tests de integración de la vista: `test/integracion/test_envivo_vista.py` (contrato frontend + permisos + sincronización)

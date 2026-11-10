@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 # Pipeline local equivalente al CI de GitHub Actions.
+# Requiere MySQL encendido para la suite completa (unitarias no lo necesitan).
 # Uso: ./scripts/ci_local.sh
 set -euo pipefail
 
@@ -11,10 +12,10 @@ if [[ -f venv/bin/activate ]]; then
   source venv/bin/activate
 fi
 
-EVIDENCIAS="docs/exposicion/evidencias"
-mkdir -p "$EVIDENCIAS"/{tests,coverage,e2e,ci,curso,video}
+EVIDENCIAS="docs/pruebas/evidencias"
+mkdir -p "$EVIDENCIAS"/{tests,coverage,e2e,ci}
 
-echo "== 1/7 pytest + cobertura =="
+echo "== 1/6 pytest + cobertura =="
 pytest -q \
   --junitxml="$EVIDENCIAS/tests/junit.xml" \
   --cov=app \
@@ -23,29 +24,22 @@ pytest -q \
   --cov-report=xml:"$EVIDENCIAS/coverage/coverage.xml" \
   | tee "$EVIDENCIAS/tests/pytest.log"
 
-echo "== 2/7 ruff (errores reales) =="
-ruff check --select E9,F63,F7,F82 app tests | tee "$EVIDENCIAS/ci/ruff.log"
+echo "== 2/6 ruff (errores reales) =="
+ruff check --select E9,F63,F7,F82 app test | tee "$EVIDENCIAS/ci/ruff.log"
 
-echo "== 3/7 pip-audit (informativo) =="
+echo "== 3/6 pip-audit (informativo) =="
 pip-audit -r requirements.txt | tee "$EVIDENCIAS/ci/pip-audit.log" || true
 
-echo "== 4/7 bandit (informativo) =="
+echo "== 4/6 bandit (informativo) =="
 bandit -r app -q | tee "$EVIDENCIAS/ci/bandit.log" || true
 
-echo "== 5/7 Playwright E2E =="
+echo "== 5/6 Playwright E2E =="
 if [[ -f test/interfaz/pytest.ini ]]; then
   E2E=1 pytest -q test/interfaz | tee "$EVIDENCIAS/e2e/playwright.log" || true
 else
   echo "test/interfaz/ no encontrado; se omite E2E"
 fi
 
-echo "== 6/7 verificar assets del curso y video =="
-if [[ -f scripts/expo/verificar_assets.py ]]; then
-  python scripts/expo/verificar_assets.py | tee "$EVIDENCIAS/verificacion.log" || true
-else
-  echo "scripts/expo/verificar_assets.py no encontrado; se omite"
-fi
-
-echo "== 7/7 resumen =="
+echo "== 6/6 resumen =="
 echo "Evidencias en: $EVIDENCIAS"
 ls -R "$EVIDENCIAS" | head -n 60

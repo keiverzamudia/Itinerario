@@ -6,8 +6,7 @@ Guía de orientación para agentes IA. Léela antes de tocar código. Si algo de
 
 Para cualquier trabajo sobre `app/view/en_vivo/` existen 9 skills dedicadas
 (`envivo-audit`, `envivo-ux`, `envivo-ui`, `envivo-socketio`, `envivo-mobile`,
-`envivo-offline`, `envivo-performance`, `envivo-testing`, `envivo-review`) y un
-brief técnico en `docs/MODULO_EN_VIVO_BRIEF.md`.
+`envivo-offline`, `envivo-performance`, `envivo-testing`, `envivo-review`).
 
 Reglas que NO se negocian:
 
@@ -56,9 +55,10 @@ app/view/                # Templates HTML (un subdirectorio por módulo);
 app/static/js|css        # JS/CSS por módulo (Gestion*.js); notificaciones.js es global
                          # (se carga en components/footer.html); validaciones JS en
                          # static/js/validaciones/ (solo UX, NO reemplazan server-side)
-docs/                    # ARQUITECTURA_INVENTARIO.md, GUIA_DEFENSA.md,
-                         # GUION_Y_ENVIVO_GUIA.md, MODULO_EN_VIVO_BRIEF.md,
-                         # PRUEBAS_ENVIVO.md, PROMPT_MAESTRO_envivo.md
+docs/                    # Solo documentación de pruebas:
+                         # pruebas/GUIA_MAESTRA_PRUEBAS.md (guía principal),
+                         # pruebas/README_E2E.md, pruebas/FORO_E2E.md,
+                         # pruebas/PRUEBAS_ENVIVO.md, pruebas/AUDITORIA_TESTING.md
 .opencode/skills/        # Locales: seguridad, db-transacciones, refactor-controladores,
                          # tests-pytest, reportes-pdf, reportes-detallados,
                          # envivo-{audit,ux,ui,socketio,mobile,offline,performance,
@@ -86,7 +86,7 @@ CHECKLIST.md             # Tracker completo por fases (fuente de verdad del prog
 - No asumas que existe una librería: revisa `requirements.txt` primero. Nada nuevo sin justificarlo.
 - UI, mensajes, comentarios y commits **en español** (así está todo el proyecto).
 - Las validaciones JS no cuentan: toda escritura valida también en servidor.
-- Los tests corren contra BDs de test (`*_test`), nunca contra las reales. La suite vive en `test/`, con una subcarpeta por tipo: `unitarias/`, `integracion/`, `backend/`, `humo/`, `interfaz/`, `rendimiento/`, `aceptacion/`. El `conftest.py` clona los `.sql` a `estadio_db_test`/`seguridad_test`; `pytest -m unit` corre sin MySQL. Guía completa: `docs/GUIA_MAESTRA_PRUEBAS.md`.
+- Los tests corren contra BDs de test (`*_test`), nunca contra las reales. La suite vive en `test/`, con una subcarpeta por tipo: `unitarias/`, `integracion/`, `backend/`, `humo/`, `interfaz/`, `rendimiento/`, `aceptacion/`. El `conftest.py` clona los `.sql` a `estadio_db_test`/`seguridad_test`; `pytest -m unit` corre sin MySQL. Guía completa: `docs/pruebas/GUIA_MAESTRA_PRUEBAS.md`.
 - No toques `venv/`, `__pycache__/`, `.DS_Store`, `run.py.bak`.
 
 ## Cómo extender (recetas cortas)
@@ -101,12 +101,12 @@ CHECKLIST.md             # Tracker completo por fases (fuente de verdad del prog
 Fuente de verdad detallada: `CHECKLIST.md`. Resumen:
 
 1. **Fase 1 — Seguridad (hecha):** SECRET_KEY sin fallback, CORS de sockets same-origin (+`SOCKET_ALLOWED_ORIGINS`), handshake SocketIO autenticado contra sesión, anti open-redirect en `next`.
-2. **Fase 2 — Tests (hecha):** conftest clona `*_test` desde los `.sql`; suites de validaciones, auth, permisos, reportes y EN VIVO. **Suite actual: 63 passed** (`venv/bin/pytest -q`).
+2. **Fase 2 — Tests (hecha):** conftest clona `*_test` desde los `.sql`; suite organizada en `test/` con unitarias, integración, backend, humo, interfaz, rendimiento y aceptación. **Suite actual: 723 passed + 3 xfail** (`venv/bin/pytest -q`); `pytest -m unit` corre sin MySQL.
 3. **Fase 3 — Refactor (hecha):** bitácora centralizada en helper; `reportes_controller` dividido en `reportes_utils.py` + `reportes_data.py`; ~205 `except Exception` ahora loguean.
 4. **Fase 4 — Reportes "efecto bitácora" (hecha):** filtros progresivos en los 11 módulos + PDFs con resumen ejecutivo/Top-N/comparativa. Detalle en `.opencode/reportes-context.md`.
-5. **Rediseño EN VIVO (hecho):** `vivo.html` reescrito según `docs/PROMPT_MAESTRO_envivo.md`; relojes server-side (`inicio_show`/`inicio_curso`, epoch ms al frontend con offset de servidor); chip ⏱ SHOW en header.
+5. **Rediseño EN VIVO (hecho):** `vivo.html` reescrito según el diseño aprobado de EN VIVO; relojes server-side (`inicio_show`/`inicio_curso`, epoch ms al frontend con offset de servidor); chip ⏱ SHOW en header.
 6. **Tareas multi-asignación + notificaciones (hecho):** modal acepta varios empleados y/o departamento completo; tabla `seguridad.notificaciones` (migración ejecutada por el usuario, `seguridad.sql` parcheado para clones); campana global con pull+push; al completar, el creador recibe `tarea_completada`.
-7. **Motor de reportes PDF dinámico (hecho):** columnas seleccionables vía checkboxes, agrupación con subtotales, orientación auto, ordenamiento dinámico. Detalle en `docs/reporte_pdf/CHECKLIST.md` y `.opencode/reportes-context.md`. Suite: 226 tests.
+7. **Motor de reportes PDF dinámico (hecho):** columnas seleccionables vía checkboxes, agrupación con subtotales, orientación auto, ordenamiento dinámico. Detalle en `.opencode/reportes-context.md`.
 
 Pendientes OPCIONALES acordados pero diferidos por el usuario ("dejémoslo así por ahora"):
 - Backfill defensivo SQL para filas `en_vivo/en_curso` heredadas sin reloj (blindaje de despliegues).
