@@ -163,13 +163,16 @@ venv/bin/ruff check --select E9,F63,F7,F82 app test
 Resultado real de la última corrida en este repositorio:
 
 ```
-723 passed, 3 xfailed in 30.48s          # suite completa
+723 passed, 3 xfailed in 34.96s          # suite completa
 508 passed, 218 deselected in 0.52s      # -m unit, incluso sin MySQL
 All checks passed!                       # ruff
+12 passed in 29.87s                      # E2E de interfaz (Chromium)
+655 peticiones, 0 fallos, 15.35 req/s    # Locust, 30 usuarios, 60 s
 ```
 
 Los `3 xfailed` son un defecto conocido documentado en la sección 13 (no son
-fallos de la suite).
+fallos de la suite). En rendimiento, el p95 de `/guiones/` fue 64 ms y el de
+`/guiones/crear` 59 ms; el POST de login (bcrypt) fue el más lento con 540 ms.
 
 ---
 
@@ -497,9 +500,9 @@ módulo sirve para lo que fue creado.
 | GU-PF-01 | `test/rendimiento/locustfile.py` | 30 usuarios sobre dashboard y EN VIVO |
 | GU-AT-01 | `test/aceptacion/test_guion_flujo_completo.py` | crear → publicar → EN VIVO → avanzar → retroceder → finalizar |
 
-Estado real: **78 casos de guion**: 74 se ejecutan en la suite (71 verdes + 3
-`xfail` que documentan el hallazgo de la sección 13) y 4 de interfaz que se
-omiten si no hay `E2E_EMAIL` / `E2E_PASSWORD`.
+Estado real: **78 casos de guion ejecutados**: 75 aprobados y 3 `xfail` que
+documentan el hallazgo de la sección 13. Además, 1 escenario de rendimiento con
+30 usuarios concurrentes: 655 peticiones y 0 fallos.
 
 ---
 

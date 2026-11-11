@@ -49,6 +49,8 @@ def _crear_guion_por_ui(page: Page) -> tuple[str, int]:
     page.fill('#nombre', nombre)
     page.fill('#tiempo_inning', '2,00')
     page.get_by_role('button', name=re.compile(r'Crear Gui[oó]n', re.I)).click()
+    # el formulario confirma con SweetAlert antes de enviar
+    page.get_by_role('button', name=re.compile(r'S[ií], crear', re.I)).click()
     page.wait_for_url(re.compile(r'/guiones/agregar-elemento/\d+'), timeout=15_000)
 
     guion_id = int(page.url.rstrip('/').rsplit('/', 1)[1])
