@@ -104,6 +104,15 @@ BITACORA = {
 }
 
 REPORTES = {
-    'reportes.dashboard': 'dashboard.view',
-    'reportes.filtros_bitacora': 'reportes.view',
+    'reportes.dashboard': 'reportes.view',
+    'reportes.campos_modulo': 'reportes.view',
+    'reportes.definicion_modulo': 'reportes.view',
+    'reportes.filtros_modulo': 'reportes.view',
+    'reportes.preview': 'reportes.view',
+    'reportes.generar': 'reportes.view',
+    'reportes.descargar': 'reportes.view',
+    'reportes.eliminar': 'reportes.view',
+    'reportes.catalogo_modulo': 'reportes.view',
+    'reportes.construir': 'reportes.view',
+    'reportes.construir_exportar': 'reportes.view',
 }

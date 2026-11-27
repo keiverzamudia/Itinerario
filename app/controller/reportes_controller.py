@@ -4,6 +4,7 @@ from datetime import datetime, timedelta, date
 from flask import Blueprint, Response, render_template, request, jsonify, send_file
 from flask_login import current_user
 from app.helpers.decorators import verificar_acceso
+from app.helpers.permission_map import REPORTES
 from app.config import DATABASE_CONFIG
 from app.model.reportes_model import ReporteModel
 from app.helpers.generators.guiones_report import GuionesReport
@@ -20,11 +21,7 @@ from app.helpers.generators.bitacora_report import BitacoraReport
 
 bp = Blueprint('reportes', __name__, url_prefix='/reportes')
 
-PERMISSION_MAP = {
-    'reportes.dashboard': 'dashboard.view',
-}
-
-bp.before_request(verificar_acceso(PERMISSION_MAP))
+bp.before_request(verificar_acceso(REPORTES))
 
 
 MODULOS_DISPONIBLES = {

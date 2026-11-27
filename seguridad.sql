@@ -190,7 +190,8 @@ INSERT INTO `permisos` (`id`, `nombre`, `codigo`, `modulo`, `descripcion`) VALUE
 (49, 'Crear reels', 'reels.create', 'Reels', ''),
 (50, 'Editar reels', 'reels.edit', 'Reels', ''),
 (51, 'Eliminar reels', 'reels.delete', 'Reels', ''),
-(52, 'Supervisar tareas de todos los usuarios', 'gestion_tarea.supervisar', 'Tareas', '');
+(52, 'Supervisar tareas de todos los usuarios', 'gestion_tarea.supervisar', 'Tareas', ''),
+(53, 'Ver reportes', 'reportes.view', 'Reportes', NULL);
 
 -- --------------------------------------------------------
 
@@ -300,6 +301,7 @@ INSERT INTO `rol_permiso` (`id`, `rol_id`, `permiso_id`) VALUES
 (462, 1, 50),
 (463, 1, 51),
 (534, 1, 52),
+(542, 1, 53),
 (485, 2, 1),
 (525, 2, 2),
 (522, 2, 3),
@@ -351,6 +353,7 @@ INSERT INTO `rol_permiso` (`id`, `rol_id`, `permiso_id`) VALUES
 (513, 2, 50),
 (514, 2, 51),
 (533, 2, 52),
+(543, 2, 53),
 (535, 3, 1),
 (541, 3, 6),
 (536, 3, 13),

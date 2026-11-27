@@ -524,14 +524,14 @@ INSERT INTO `elementos_guion` (`id`, `guion_id`, `fecha_id`, `tipo`, `hora`, `in
 --
 
 INSERT INTO `pagos` (`id_pago`, `id_contrato`, `monto`, `tipo_pago`, `referencia`, `fecha_pago`, `hora_pago`, `registrado_por`, `Descripcion`, `fecha_registro`, `estado`) VALUES
-(1, 1, 21250.00, 'Transferencia', 'TRF-2026-001', '2026-04-05', '10:00:00', 3, 'Pago inicial contrato Maltin Polar - 25%', '2026-04-05 10:05:00', 1),
-(2, 1, 21250.00, 'Transferencia', 'TRF-2026-002', '2026-06-05', '10:00:00', 3, 'Segundo abono contrato Maltin Polar - 25%', '2026-06-05 10:05:00', 1),
-(3, 2, 15500.00, 'Transferencia', 'TRF-2026-003', '2026-05-10', '11:00:00', 4, 'Pago inicial contrato Pepsi - 25%', '2026-05-10 11:05:00', 1),
-(4, 5, 30000.00, 'Transferencia', 'TRF-2026-004', '2026-03-15', '09:30:00', 3, 'Pago inicial contrato Banesco - 25%', '2026-03-15 09:35:00', 1),
-(5, 5, 30000.00, 'Transferencia', 'TRF-2026-005', '2026-06-15', '09:30:00', 3, 'Segundo abono contrato Banesco - 25%', '2026-06-15 09:35:00', 1),
-(6, 8, 11250.00, 'Efectivo', 'EFE-2026-001', '2026-04-10', '14:00:00', 5, 'Pago inicial contrato Farmatodo - 25%', '2026-04-10 14:05:00', 1),
-(7, 3, 6250.00, 'Efectivo', 'EFE-2026-002', '2026-06-10', '15:00:00', 5, 'Pago inicial contrato Café Flor - 50%', '2026-06-10 15:05:00', 1),
-(8, 9, 5500.00, 'Transferencia', 'TRF-2026-006', '2026-05-20', '16:00:00', 6, 'Pago inicial contrato Cerveza Regional - 25%', '2026-05-20 16:05:00', 1);
+(1, 1, 21250.00, 'Transferencia', 'TRF-2026-001', '2026-04-05', '10:00:00', 3, 'Pago inicial contrato Maltin Polar - 25%', '2026-04-05 10:05:00', 0),
+(2, 1, 21250.00, 'Transferencia', 'TRF-2026-002', '2026-06-05', '10:00:00', 3, 'Segundo abono contrato Maltin Polar - 25%', '2026-06-05 10:05:00', 0),
+(3, 2, 15500.00, 'Transferencia', 'TRF-2026-003', '2026-05-10', '11:00:00', 4, 'Pago inicial contrato Pepsi - 25%', '2026-05-10 11:05:00', 0),
+(4, 5, 30000.00, 'Transferencia', 'TRF-2026-004', '2026-03-15', '09:30:00', 3, 'Pago inicial contrato Banesco - 25%', '2026-03-15 09:35:00', 0),
+(5, 5, 30000.00, 'Transferencia', 'TRF-2026-005', '2026-06-15', '09:30:00', 3, 'Segundo abono contrato Banesco - 25%', '2026-06-15 09:35:00', 0),
+(6, 8, 11250.00, 'Efectivo', 'EFE-2026-001', '2026-04-10', '14:00:00', 5, 'Pago inicial contrato Farmatodo - 25%', '2026-04-10 14:05:00', 0),
+(7, 3, 6250.00, 'Efectivo', 'EFE-2026-002', '2026-06-10', '15:00:00', 5, 'Pago inicial contrato Café Flor - 50%', '2026-06-10 15:05:00', 0),
+(8, 9, 5500.00, 'Transferencia', 'TRF-2026-006', '2026-05-20', '16:00:00', 6, 'Pago inicial contrato Cerveza Regional - 25%', '2026-05-20 16:05:00', 0);
 
 --
 -- Datos para la tabla `reels`

@@ -7,6 +7,7 @@ logger = logging.getLogger(__name__)
 
 PERMISOS_CATALOGO = [
     {'codigo': 'dashboard.view', 'nombre': 'Ver panel principal', 'modulo': 'Dashboard'},
+    {'codigo': 'reportes.view', 'nombre': 'Ver reportes', 'modulo': 'Reportes'},
     {'codigo': 'usuario.view', 'nombre': 'Ver lista de usuarios', 'modulo': 'Usuarios'},
     {'codigo': 'usuario.create', 'nombre': 'Crear usuarios', 'modulo': 'Usuarios'},
     {'codigo': 'usuario.edit', 'nombre': 'Editar usuarios', 'modulo': 'Usuarios'},

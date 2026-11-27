@@ -45,6 +45,9 @@ def crear():
     guion_model = GuionModel()
     if request.method == 'POST':
         nombre = request.form.get('nombre', '').strip()
+        if len(nombre) < 3:
+            flash('El nombre debe tener al menos 3 caracteres', 'warning')
+            return render_template('guion/crear.html')
         tiempo_inning_str = request.form.get('tiempo_inning', '').strip()
         hoy = date.today()
         nombre_con_fecha = f"{nombre} - {hoy}"
