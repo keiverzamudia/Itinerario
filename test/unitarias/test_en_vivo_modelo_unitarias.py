@@ -195,6 +195,7 @@ def test_iniciar_sin_guion_disponible_devuelve_false(monkeypatch):
     """EV-UT-38: si ya hay un show en vivo, el UPDATE afecta 0 filas."""
     modelo = EnVivoModel()
     conexion, cursor = _db_mock(monkeypatch, modelo)
+    cursor.fetchone.return_value = {'id': 99}
     cursor.rowcount = 0
     _transaccion_mock(monkeypatch, conexion)
 
@@ -207,7 +208,8 @@ def test_iniciar_marca_guion_y_primer_elemento_en_curso(monkeypatch):
     modelo = EnVivoModel()
     conexion, cursor = _db_mock(monkeypatch, modelo)
     cursor.rowcount = 1
-    cursor.fetchone.return_value = {'id': 10}
+    # primera consulta: no hay otro show; segunda: primer elemento del guion
+    cursor.fetchone.side_effect = [None, {'id': 10}]
     eventos = _transaccion_mock(monkeypatch, conexion)
 
     assert modelo.iniciar(3) is True
@@ -225,11 +227,11 @@ def test_iniciar_guion_sin_elementos_no_activa_nada(monkeypatch):
     modelo = EnVivoModel()
     conexion, cursor = _db_mock(monkeypatch, modelo)
     cursor.rowcount = 1
-    cursor.fetchone.return_value = None
+    cursor.fetchone.side_effect = [None, None]
     _transaccion_mock(monkeypatch, conexion)
 
     assert modelo.iniciar(3) is True
-    assert cursor.execute.call_count == 3
+    assert cursor.execute.call_count == 4
 
 
 def test_iniciar_error_de_bd_devuelve_false(monkeypatch):
