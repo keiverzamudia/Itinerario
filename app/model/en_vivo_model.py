@@ -117,12 +117,20 @@ class EnVivoModel:
             with transaction('estadio_db'):
                 db = self._get_db()
                 with db.cursor() as cur:
+                    # MySQL 8 no permite actualizar una tabla y consultarla en
+                    # la misma subconsulta, así que la regla de "un solo show"
+                    # se comprueba antes del UPDATE dentro de la transacción.
+                    cur.execute(
+                        "SELECT id FROM guiones WHERE estado = 'en_vivo' "
+                        "AND id != %s LIMIT 1 FOR UPDATE",
+                        (guion_id,)
+                    )
+                    if cur.fetchone():
+                        return False
                     cur.execute(
                         """UPDATE guiones SET estado = 'en_vivo', modificado_en = NOW(), inicio_show = NOW()
-                           WHERE id = %s AND estado != 'en_vivo' AND NOT EXISTS (
-                               SELECT 1 FROM guiones WHERE estado = 'en_vivo' AND id != %s
-                           )""",
-                        (guion_id, guion_id)
+                           WHERE id = %s AND estado != 'en_vivo'""",
+                        (guion_id,)
                     )
                     if cur.rowcount == 0:
                         return False
