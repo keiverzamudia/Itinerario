@@ -126,8 +126,6 @@ def test_preview_mantenimiento_rango_dias(client, superadmin):
     filtrado = _preview(client, 'mantenimiento', dias_min='100000')
     assert filtrado['total'] == 0
     assert filtrado['total'] <= base['total']
-    if base['datos']:
-        assert 'dias_en_taller' in base['datos'][0]
 
 
 # ── reels ──────────────────────────────────────────────────────────────

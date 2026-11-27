@@ -4,7 +4,6 @@ El CAPTCHA no es una imagen: los cuatro caracteres están en el DOM dentro de
 `.captcha-tile`, así que se leen desde la página y se escriben en el formulario.
 No se desactiva nada en el servidor.
 """
-import os
 import re
 
 import pytest
@@ -92,19 +91,11 @@ def test_pantalla_recuperar_password_carga(page: Page):
     expect(page.locator("#btnSend")).to_be_visible()
 
 
-EMAIL = os.environ.get("E2E_EMAIL")
-PASSWORD = os.environ.get("E2E_PASSWORD")
+def test_login_con_credenciales_llega_al_dashboard(page: Page, e2e_credenciales):
+    page.goto('/auth/login')
+    page.fill('#email', e2e_credenciales['email'])
+    page.fill('#password', e2e_credenciales['password'])
+    page.fill('#captcha_text', leer_captcha(page))
+    page.click('#btnLogin')
 
-
-@pytest.mark.skipif(
-    not (EMAIL and PASSWORD),
-    reason="Definir E2E_EMAIL y E2E_PASSWORD para ejecutar el login real",
-)
-def test_login_con_credenciales_llega_al_dashboard(page: Page):
-    page.goto("/auth/login")
-    page.fill("#email", EMAIL)
-    page.fill("#password", PASSWORD)
-    page.fill("#captcha_text", leer_captcha(page))
-    page.click("#btnLogin")
-
-    page.wait_for_url(re.compile(r"/dashboard"), timeout=30_000)
+    page.wait_for_url(re.compile(r'/dashboard'), timeout=30_000)
