@@ -7,6 +7,7 @@ dist/
 build/
 .env
 venv/
+.venv-win/
 .DS_Store
 instance/*.db
 app/static/reportes/

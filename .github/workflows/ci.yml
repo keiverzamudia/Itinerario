@@ -27,6 +27,17 @@ jobs:
       - run: pip-audit -r requirements.txt || true
       - run: bandit -r app -q || true
 
+  unit-fast:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+      - run: pip install -r requirements.txt -r requirements-dev.txt
+      - run: pytest -m unit -q
+
   tests:
     runs-on: ubuntu-latest
     services:
@@ -53,7 +64,7 @@ jobs:
           python-version: '3.12'
           cache: pip
       - run: pip install -r requirements.txt -r requirements-dev.txt
-      - run: pytest -q --junitxml=junit.xml --cov=app --cov-report=xml --cov-report=html
+      - run: pytest -q --junitxml=junit.xml --cov=app --cov-branch --cov-report=xml --cov-report=html
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -62,6 +73,116 @@ jobs:
             junit.xml
             coverage.xml
             htmlcov/
+
+  module-gates:
+    needs: tests
+    runs-on: ubuntu-latest
+    services:
+      mysql:
+        image: mysql:8.0
+        env:
+          MYSQL_ROOT_PASSWORD: root
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -proot"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=30
+    env:
+      SECRET_KEY: test-secret
+      DB_HOST: 127.0.0.1
+      DB_USER: root
+      DB_PASSWORD: root
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+      - run: pip install -r requirements.txt -r requirements-dev.txt
+      - run: >-
+          pytest -q -k "guion or en_vivo" -m "not ui"
+          --junitxml=module-gates.xml
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: reportes-modulos-guion-en-vivo
+          path: module-gates.xml
+
+  perf:
+    if: github.event_name == 'workflow_dispatch'
+    needs: tests
+    continue-on-error: true
+    runs-on: ubuntu-latest
+    services:
+      mysql:
+        image: mysql:8.0
+        env:
+          MYSQL_ROOT_PASSWORD: root
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -proot"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=30
+    env:
+      SECRET_KEY: test-secret
+      DB_HOST: 127.0.0.1
+      DB_USER: root
+      DB_PASSWORD: root
+      PERF_EMAIL: perf@prueba.com
+      PERF_PASSWORD: Clave1234
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+      - run: pip install -r requirements.txt -r requirements-dev.txt
+      - name: Cargar dumps en MySQL efímero
+        run: |
+          mysql -h 127.0.0.1 -uroot -proot < estadio_db.sql
+          mysql -h 127.0.0.1 -uroot -proot < seguridad.sql
+      - name: Crear usuario de carga
+        run: |
+          python - <<'PY'
+          import os
+          import pymysql
+          from werkzeug.security import generate_password_hash
+          conn = pymysql.connect(host='127.0.0.1', user='root', password='root',
+                                 database='seguridad')
+          with conn.cursor() as cur:
+              cur.execute(
+                  """INSERT INTO usuarios
+                     (nombre, email, password_hash, cedula, rol, departamento, activo,
+                      fecha_registro)
+                     VALUES ('Perf', %s, %s, '99999999', 'Superadmin', 'Medios', 1, NOW())""",
+                  (os.environ['PERF_EMAIL'], generate_password_hash(os.environ['PERF_PASSWORD'])),
+              )
+          conn.commit()
+          conn.close()
+          PY
+      - name: Levantar servidor de pruebas
+        run: |
+          nohup python -c "from app import create_app, socketio; socketio.run(create_app(), host='127.0.0.1', port=5002, debug=False, use_reloader=False, allow_unsafe_werkzeug=True)" > servidor-perf.log 2>&1 &
+          for i in $(seq 1 60); do
+            curl -fsS http://127.0.0.1:5002/auth/login > /dev/null && break
+            sleep 1
+          done
+      - name: Locust 30 usuarios por 1 minuto
+        run: >-
+          locust -f test/rendimiento/locustfile_guion.py
+          --headless -u 30 -r 5 -t 60s --host http://127.0.0.1:5002
+          --csv=locust-guion --only-summary
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: reportes-perf
+          path: |
+            locust-guion*.csv
+            servidor-perf.log
 
   e2e:
     needs: tests
@@ -89,12 +210,22 @@ jobs:
         with:
           python-version: '3.12'
           cache: pip
-      - run: pip install -r requirements.txt -r test/interfaz/requirements.txt
+      - run: pip install -r requirements.txt -r test/requirements-e2e.txt
       - run: python -m playwright install --with-deps chromium
-      - run: mysql -h 127.0.0.1 -uroot -proot < estadio_db.sql
-      - run: mysql -h 127.0.0.1 -uroot -proot < seguridad.sql
-      - run: |
-          E2E=1 pytest -q test/interfaz
+      - name: Levantar servidor contra las bases de prueba
+        run: |
+          DB_NAME_ESTADIO=estadio_db_test DB_NAME_SEGURIDAD=seguridad_test \
+          nohup python -c "from app import create_app, socketio; socketio.run(create_app(), host='127.0.0.1', port=5002, debug=False, use_reloader=False, allow_unsafe_werkzeug=True)" > servidor-e2e.log 2>&1 &
+          for i in $(seq 1 60); do
+            curl -fsS http://127.0.0.1:5002/auth/login > /dev/null && break
+            sleep 1
+          done
+      - name: Playwright contra la interfaz real
+        run: |
+          E2E=1 pytest -q test/interfaz -m ui \
+            --tracing=retain-on-failure --video=retain-on-failure \
+            --screenshot=only-on-failure --output=test/interfaz/test-results \
+            --html=test/interfaz/reporte.html --self-contained-html
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -102,3 +233,4 @@ jobs:
           path: |
             test/interfaz/reporte.html
             test/interfaz/test-results/
+            servidor-e2e.log

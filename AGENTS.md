@@ -86,7 +86,7 @@ CHECKLIST.md             # Tracker completo por fases (fuente de verdad del prog
 - No asumas que existe una librería: revisa `requirements.txt` primero. Nada nuevo sin justificarlo.
 - UI, mensajes, comentarios y commits **en español** (así está todo el proyecto).
 - Las validaciones JS no cuentan: toda escritura valida también en servidor.
-- Los tests corren contra BDs de test (`*_test`), nunca contra las reales. La suite vive en `test/`, con una subcarpeta por tipo: `unitarias/`, `integracion/`, `backend/`, `humo/`, `interfaz/`, `rendimiento/`, `aceptacion/`. El `conftest.py` clona los `.sql` a `estadio_db_test`/`seguridad_test`; `pytest -m unit` corre sin MySQL. Guía completa: `docs/pruebas/GUIA_MAESTRA_PRUEBAS.md`.
+- Los tests corren contra BDs de test (`*_test`), nunca contra las reales. La suite vive **solo en `test/`**, organizada por tipo (`unitarias/`, `integracion/`, `backend/`, `humo/`, `interfaz/`, `rendimiento/`, `aceptacion/`) y cada archivo se nombra `test_<modulo>_<tipo>.py`. Los soportes compartidos (`conftest.py`, `soporte_*.py`) viven en `test/`, no se duplican por módulo. `pytest -m unit` corre sin MySQL. Guía completa: `docs/pruebas/GUIA_MAESTRA_PRUEBAS.md` y resumen de la reorganización en `docs/pruebas/GUIA_SUITE_UNIFICADA.md`.
 - No toques `venv/`, `__pycache__/`, `.DS_Store`, `run.py.bak`.
 
 ## Cómo extender (recetas cortas)
@@ -101,7 +101,7 @@ CHECKLIST.md             # Tracker completo por fases (fuente de verdad del prog
 Fuente de verdad detallada: `CHECKLIST.md`. Resumen:
 
 1. **Fase 1 — Seguridad (hecha):** SECRET_KEY sin fallback, CORS de sockets same-origin (+`SOCKET_ALLOWED_ORIGINS`), handshake SocketIO autenticado contra sesión, anti open-redirect en `next`.
-2. **Fase 2 — Tests (hecha):** conftest clona `*_test` desde los `.sql`; suite organizada en `test/` con unitarias, integración, backend, humo, interfaz, rendimiento y aceptación. **Suite actual: 723 passed + 3 xfail** (`venv/bin/pytest -q`); `pytest -m unit` corre sin MySQL.
+2. **Fase 2 — Tests (hecha):** fixtures globales en `test/conftest.py` clonan `*_test` desde los `.sql`; suite única `test/` organizada por tipo y con los 18 módulos cubiertos en las siete áreas. **Suite actual: 1435 passed** (`pytest -q -m "not ui"`, MySQL), **863 passed** en `pytest -m unit` (sin MySQL) y **55 passed** de interfaz con `E2E=1`. Guion y En Vivo conservan la cobertura ampliada del patrón Balance — ver `docs/pruebas/GUIA_PRUEBAS_GUION_EN_VIVO.md` y `docs/pruebas/GUIA_SUITE_UNIFICADA.md`.
 3. **Fase 3 — Refactor (hecha):** bitácora centralizada en helper; `reportes_controller` dividido en `reportes_utils.py` + `reportes_data.py`; ~205 `except Exception` ahora loguean.
 4. **Fase 4 — Reportes "efecto bitácora" (hecha):** filtros progresivos en los 11 módulos + PDFs con resumen ejecutivo/Top-N/comparativa. Detalle en `.opencode/reportes-context.md`.
 5. **Rediseño EN VIVO (hecho):** `vivo.html` reescrito según el diseño aprobado de EN VIVO; relojes server-side (`inicio_show`/`inicio_curso`, epoch ms al frontend con offset de servidor); chip ⏱ SHOW en header.
@@ -116,4 +116,4 @@ Pendientes OPCIONALES acordados pero diferidos por el usuario ("dejémoslo así 
 
 Presencia SocketIO no escala a múltiples workers (dict global en memoria; válido con `-w 1`). Bugs latentes pendientes: branch `resumen` de reportes revienta (`Usuario` no es dict, inalcanzable vía rutas) y `rol_model._asegurar_schema` lanza "Multiple primary key defined" en cada arranque (ruido en logs). Hallazgo del harness de tests: el fixture `_contexto` mantiene un app context vivo y flask_login cachea el usuario en `g._login_user` — al probar con 2+ usuarios hacer `g.pop('_login_user', None)` al cambiar de actor (ver `test/integracion/test_notificaciones.py`).
 
-Resueltas históricas (NO reintroducir): SECRET_KEY sin fallback · CORS de sockets cerrado + handshake autenticado · open redirect en `next` · `except Exception` silenciosos (~205 ahora loguean) · bitácora duplicada → `app/helpers/bitacora_helper.py` · `reportes_controller.py` 1.213→533 líneas → `reportes_utils.py` + `reportes_data.py`. Detalle completo en `CHECKLIST.md`.
+Resueltas históricas (NO reintroducir): SECRET_KEY sin fallback · CORS de sockets cerrado + handshake autenticado · open redirect en `next` · `except Exception` silenciosos (~205 ahora loguean) · bitácora duplicada → `app/helpers/bitacora_helper.py` · `reportes_controller.py` 1.213→533 líneas → `reportes_utils.py` + `reportes_data.py` · GU-API-06 (nombre base) · REP-SEC-01 (`reportes.view` en todos los endpoints) · BAL-DAT-01 (8 pagos de ejemplo activos) · xfail/skip eliminados. Detalle completo en `CHECKLIST.md`.

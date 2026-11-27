@@ -39,18 +39,23 @@ pip install -r requirements.txt -r requirements-dev.txt
 
 ```
 test/
-├── conftest.py        # fixtures compartidas y marcadores automáticos
-├── unitarias/         # lógica pura, sin Flask ni MySQL
-├── integracion/       # modelos + Flask + MySQL de prueba
-├── backend/           # rutas HTTP/API, permisos, JSON, validación de servidor
-├── humo/              # recorrido mínimo: "abre y no explota"
-├── interfaz/          # Playwright (navegador real)
-├── rendimiento/       # Locust (no lo ejecuta pytest)
-└── aceptacion/        # flujo de negocio completo
+├── conftest.py        # fixtures compartidas, marcadores y gate E2E
+├── soporte_*.py       # utilidades de login, rutas y acceso E2E
+├── unitarias/         # test_<modulo>_unitarias.py
+├── integracion/       # test_<modulo>_integracion.py
+├── backend/           # test_<modulo>_backend.py
+├── humo/              # test_<modulo>_humo.py
+├── interfaz/          # test_<modulo>_interfaz.py (E2E=1)
+├── rendimiento/       # locustfile_<modulo>.py
+└── aceptacion/        # test_<modulo>_aceptacion.py
 ```
 
-Cada subcarpeta tiene un `__init__.py`. Eso evita el error clásico
-`import file mismatch` cuando dos módulos se llaman igual en carpetas distintas.
+Los 18 módulos (`auth`, `balance`, `bitacora`, `chat`, `contrato`, `dashboard`,
+`en_vivo`, `gestion_tarea`, `guion`, `inventario`, `mantenimiento`,
+`notificaciones`, `patrocinador`, `premio`, `reels`, `reportes`, `rol`,
+`usuario`) tienen al menos un archivo en las siete áreas. El nombre del archivo
+indica el módulo y el tipo (`test_patrocinador_backend.py`,
+`locustfile_reels.py`).
 
 ---
 
@@ -62,7 +67,7 @@ Cada subcarpeta tiene un `__init__.py`. Eso evita el error clásico
 | Integración | ¿El modelo y la transacción escriben bien en la BD? | Sí | segundos |
 | Backend/API | ¿La ruta exige permisos, valida y responde lo pactado? | Sí | segundos |
 | Humo | ¿El módulo está de pie y ninguna vista devuelve 500? | Sí | segundos |
-| Interfaz | ¿El usuario puede hacer el flujo en un navegador real? | Sí (BD real) | decenas de segundos |
+| Interfaz | ¿El usuario puede hacer el flujo en un navegador real? | Sí (BD *_test) | decenas de segundos |
 | Rendimiento | ¿Aguanta 30 usuarios concurrentes? | Sí + servidor | minutos |
 | Aceptación | ¿Cumple el recorrido de negocio completo? | Sí | segundos |
 
@@ -73,8 +78,9 @@ que dependen de la BD, pocas de interfaz y rendimiento.
 
 ## 2. Cómo se marcan los tests
 
-No hace falta decorar cada función. `test/conftest.py` asigna el marcador según
-la carpeta del archivo:
+No hace falta decorar cada función. El `conftest.py` de la raíz asigna el
+marcador según la carpeta del archivo, tanto en `test/` como en
+`test/`:
 
 | Carpeta | Marcadores |
 |---|---|
@@ -83,6 +89,8 @@ la carpeta del archivo:
 | `backend/` | `api`, `db` |
 | `humo/` | `smoke`, `db` |
 | `interfaz/` | `ui` |
+| `interface/` | `ui` |
+| `rendimiento/` | `perf` |
 | `aceptacion/` | `acceptance`, `db` |
 
 `db` es el marcador que activa el app context y la clonación de bases. Por eso
@@ -149,30 +157,49 @@ venv/bin/pytest test/backend/test_guion_rutas.py::test_publicar_cambia_el_estado
 # Cobertura
 venv/bin/pytest -q --cov=app --cov-report=term-missing
 
-# Interfaz (navegador real)
-E2E=1 venv/bin/pytest test/interfaz -q
+# Interfaz (navegador real; servidor E2E con bases *_test)
+E2E=1 .venv-win/Scripts/python.exe -m pytest test/interfaz -q
 
-# Rendimiento (servidor levantado aparte)
-venv/bin/locust -f test/rendimiento/locustfile.py --headless \
-  -u 30 -r 5 -t 60s --host http://127.0.0.1:5001
+# Suite nueva por módulo
+.venv-win/Scripts/python.exe -m pytest test -q
+
+# Interfaz de todos los módulos
+$env:E2E='1'; .venv-win/Scripts/python.exe -m pytest test/interfaz test -m ui -q
+
+# Rendimiento (servidor levantado aparte; escenarios preparados)
+locust -f "test/rendimiento/locustfile_criticas.py" --headless \
+  -u 10 -r 2 -t 30s --host http://127.0.0.1:5002
 
 # Calidad estática
-venv/bin/ruff check --select E9,F63,F7,F82 app test
+venv/bin/ruff check --select E9,F63,F7,F82 app test test
 ```
 
-Resultado real de la última corrida en este repositorio:
+Resultado real de la última corrida en este repositorio (19/11/2026):
 
 ```
-723 passed, 3 xfailed in 34.96s          # suite completa
-508 passed, 218 deselected in 0.52s      # -m unit, incluso sin MySQL
-All checks passed!                       # ruff
-12 passed in 29.87s                      # E2E de interfaz (Chromium)
-655 peticiones, 0 fallos, 15.35 req/s    # Locust, 30 usuarios, 60 s
+943 passed, 0 skipped, 0 xfailed in 221.52s   # suite completa sin navegador
+565 passed, 378 deselected in 4.13s           # -m unit, incluso sin MySQL
+33 passed, 213 deselected in 144.00s          # E2E de interfaz (Chromium)
+4 passed                                      # aislamiento de bases *_test
 ```
 
-Los `3 xfailed` son un defecto conocido documentado en la sección 13 (no son
-fallos de la suite). En rendimiento, el p95 de `/guiones/` fue 64 ms y el de
-`/guiones/crear` 59 ms; el POST de login (bcrypt) fue el más lento con 540 ms.
+Los hallazgos GU-API-06, REP-SEC-01 y BAL-DAT-01 quedaron corregidos y sus
+pruebas pasan sin xfail. Los 18 escenarios Locust por módulo quedaron
+preparados, pero no se ejecutaron en esta sesión; no se reportan métricas de
+carga.
+
+Resultado actual (25/11/2026), tras completar Guion y En Vivo:
+
+```
+1435 passed in 200s   # suite completa sin navegador
+863 passed, 572 deselected in 1.4s           # -m unit, incluso sin MySQL
+55 passed in 178s          # E2E de interfaz (Chromium)
+```
+
+Guion y En Vivo aportan 246 casos propios (124 + 116 sin interfaz, más 3 + 3
+de Playwright). La guía específica, con instalación, comandos, matriz de
+trazabilidad y pipeline, está en
+`docs/pruebas/GUIA_PRUEBAS_GUION_EN_VIVO.md`.
 
 ---
 
@@ -222,7 +249,7 @@ E  assert 'borrador' == 'publicado'
 **Por qué:** son las más baratas y las que más rápido señalan un error de lógica
 (parseos, validaciones, cálculos, formateos).
 
-**Archivo:** `test/unitarias/test_<modulo>_validaciones.py`
+**Archivo:** `test/unitarias/test_<modulo>_unitarias.py`
 
 **Receta:**
 
@@ -255,7 +282,7 @@ conexión a MySQL; si MySQL está apagado, igual debe pasar.
 
 ### 6.2 Pruebas de integración
 
-**Qué son:** el modelo contra una BD real de prueba, con transacciones.
+**Qué son:** el modelo contra una BD de prueba real, con transacciones.
 
 **Por qué:** aquí viven las reglas que no se pueden probar en memoria: escrituras
 compuestas, borrado lógico, orden, duplicados, réplicas.
@@ -409,20 +436,25 @@ def test_crear_guion_desde_la_interfaz(page: Page):
 **Comando:**
 
 ```bash
-export E2E_EMAIL=tu-correo
-export E2E_PASSWORD=tu-clave
-E2E=1 venv/bin/pytest test/interfaz -q
+# El servidor E2E se levanta solo en 127.0.0.1:5002 contra las bases *_test.
+# El usuario de prueba se crea en seguridad_test; no se usan credenciales reales.
+E2E=1 .venv-win/Scripts/python.exe -m pytest test/interfaz -q
+E2E=1 .venv-win/Scripts/python.exe -m pytest test -m ui -q
 ```
 
-**Resultado esperado:** `N passed` y un reporte en
-`test/interfaz/reporte.html`. Los fallos dejan captura, video y `trace.zip` en
-`test/interfaz/test-results/`.
+**Resultado esperado:** `55 passed` si se ejecutan la suite histórica y las interfaces de los 18 módulos. Los fallos
+dejan captura, video y `trace.zip` en `test/interfaz/test-results/` cuando se
+pasan las opciones de Playwright.
 
 **Errores frecuentes:**
 - Correr `pytest` normal y que Playwright intente ejecutarse: está bloqueado a
   propósito; usa `E2E=1`.
-- Credenciales en el código: van en variables de entorno, nunca en el repo.
-- Olvidar limpiar los datos creados en la BD real.
+- Reutilizar un servidor ya encendido: el conftest lo rechaza para no arriesgar
+  una conexión a las bases reales. Detén el servidor o usa `E2E_PORT`.
+- Poner credenciales en el código: el usuario E2E se crea automáticamente en
+  `seguridad_test`; no se necesitan `E2E_EMAIL` ni `E2E_PASSWORD`.
+- Olvidar que los datos creados viven en las bases de prueba: no se limpian a
+  mano porque las bases se recrean al inicio de cada sesión.
 
 ---
 
@@ -433,32 +465,36 @@ E2E=1 venv/bin/pytest test/interfaz -q
 **Por qué:** el sistema se usa en vivo con ~30 espectadores; hay que saber si el
 dashboard y el estado del show aguantan.
 
-**Archivo:** `test/rendimiento/locustfile.py`
+**Archivos:** `test/rendimiento/locustfile_criticas.py` y un `locustfile_<modulo>.py` por cada módulo.
 
 **Receta:**
 
-1. `on_start` hace login real (CSRF + CAPTCHA).
-2. Define tareas de lectura: dashboard, previsualización, estado EN VIVO.
-3. Ejecuta 30 usuarios y mide p95/errores.
+1. Levanta el servidor E2E contra las bases de prueba (por ejemplo, con el
+   fixture de interfaz o con `DB_NAME_ESTADIO=estadio_db_test` y
+   `DB_NAME_SEGURIDAD=seguridad_test`).
+2. Ejecuta las tareas de lectura sobre dashboard, guion, guion en vivo, balance,
+   reportes y login.
+3. Mide p95, errores y peticiones por segundo.
 
 **Comando:**
 
 ```bash
-venv/bin/python run.py          # en otra terminal
-export PERF_EMAIL=tu-correo
-export PERF_PASSWORD=tu-clave
-export PERF_GUION_ID=1
-venv/bin/locust -f test/rendimiento/locustfile.py --headless \
-  -u 30 -r 5 -t 60s --host http://127.0.0.1:5001
+# Servidor en otra terminal, siempre contra las bases *_test.
+locust -f "test/rendimiento/locustfile_criticas.py" --headless \
+  -u 10 -r 2 -t 30s --host http://127.0.0.1:5002
 ```
 
-**Resultado esperado (acordar con el equipo):** 0 % de errores y p95 del
-dashboard por debajo de 800 ms en local. Locust imprime la tabla al terminar.
+**Resultado esperado:** 0 % de errores y p95 del dashboard por debajo de 800 ms
+en local. Locust imprime la tabla al terminar.
+
+**Estado real:** los 19 escenarios quedaron preparados, pero no se ejecutaron en
+la sesión del 19/11/2026. No se reportan tiempos ni percentiles.
 
 **Errores frecuentes:**
-- Apuntar a la BD real sin querer: es una prueba de lectura, no debe escribir.
-- No definir `PERF_GUION_ID`: las tareas de previsualización/EN VIVO se omiten.
+- Apuntar a las bases reales sin querer: el servidor debe usar `*_test`.
 - Correrlo en CI: no está pensado para eso; es una prueba manual.
+- Ejecutarlo al mismo tiempo que pytest: ambos recrean las bases de prueba y se
+  bloquean. Una sesión a la vez.
 
 ---
 
@@ -488,6 +524,41 @@ módulo sirve para lo que fue creado.
 
 ---
 
+### 6.8 Prueba de usabilidad interna
+
+**Qué es:** un piloto interno con un usuario de prueba y Chromium, sin presentarlo como Beta externa.
+
+**Qué se hizo:**
+- Se ejecutaron 11 tareas: login, dashboard, crear y previsualizar guion,
+  balance, inventario, tareas, reportes, notificaciones y vistas móviles.
+- Se midió el tiempo de cada tarea.
+- Se comprobó que ninguna pantalla mostrara `Error interno`.
+- Se verificó el viewport 390x844 en dashboard y balance.
+
+**Resultado real:**
+- `11/11` tareas OK.
+- Login: 8,28 s.
+- Dashboard: 0,78 s.
+- Crear guion: 2,12 s.
+- Previsualizar guion: 0,77 s.
+- Balance: 1,10 s.
+- Inventario: 0,90 s.
+- Tareas: 1,09 s.
+- Reportes: 0,86 s.
+- Notificaciones: 0,82 s.
+- Dashboard y balance en 390x844: sin desbordamiento horizontal.
+
+**Evidencia:**
+`docs/pruebas/evidencias/usabilidad_interna/` incluye:
+- `usabilidad_interna.txt`
+- `usabilidad_interna.json`
+- capturas de las tareas
+- video de la sesión
+
+**Estado:** la Beta con un usuario externo del estadio sigue pendiente.
+
+---
+
 ## 7. Caso resuelto: módulo guion
 
 | ID | Archivo | Qué valida |
@@ -497,12 +568,15 @@ módulo sirve para lo que fue creado.
 | GU-API-01…22 | `test/backend/test_guion_rutas.py` | permisos, 403 en POST, crear, verificar nombre, agregar/editar/eliminar elemento, publicar, replicar, bitácora |
 | GU-SM-01…04 | `test/humo/test_guion_humo.py` | dashboard, crear mínimo, rutas sin 500, id inexistente |
 | GU-UI-01…04 | `test/interfaz/test_guion_ui.py` | login, dashboard, formulario, crear y previsualizar |
-| GU-PF-01 | `test/rendimiento/locustfile.py` | 30 usuarios sobre dashboard y EN VIVO |
+| GU-PF-01 | `test/rendimiento/locustfile_criticas.py` | Rutas críticas: dashboard, guion, EN VIVO, balance, reportes y login |
 | GU-AT-01 | `test/aceptacion/test_guion_flujo_completo.py` | crear → publicar → EN VIVO → avanzar → retroceder → finalizar |
 
-Estado real: **78 casos de guion ejecutados**: 75 aprobados y 3 `xfail` que
-documentan el hallazgo de la sección 13. Además, 1 escenario de rendimiento con
-30 usuarios concurrentes: 655 peticiones y 0 fallos.
+Estado real: **78 casos de guion ejecutados: 78 aprobados**, incluidos los tres
+casos de nombre base que antes estaban en xfail. El escenario de rendimiento
+nuevo quedó preparado, pero no se ejecutó en la sesión del 19/11/2026. La
+evidencia histórica `docs/pruebas/evidencias/locust_30_usuarios_stats.csv`
+corresponde a una corrida previa de 30 usuarios sobre guion y no se usa para
+afirmar el rendimiento actual.
 
 ---
 
@@ -525,7 +599,7 @@ Antes de escribir una línea, responde:
 ### Paso 2 — Crear los archivos
 
 ```
-test/unitarias/test_<modulo>_validaciones.py
+test/unitarias/test_<modulo>_unitarias.py
 test/integracion/test_<modulo>_crud.py
 test/backend/test_<modulo>_rutas.py
 test/humo/test_<modulo>_humo.py
@@ -628,7 +702,7 @@ documenta el fallo y su diagnóstico; no se maquilla.
 | Test colgado sin avanzar | Otra sesión de pytest está recreando las BDs | Cierra la otra sesión; nunca corras dos a la vez |
 | `import file mismatch` | Dos archivos con el mismo nombre sin `__init__.py` | Mantén los `__init__.py` de cada carpeta |
 | Playwright intenta correr en `pytest` normal | Falta el gate | Usa `E2E=1`; sin él las pruebas de interfaz se ignoran |
-| `Unknown pytest.mark.ui` | Corres `test/interfaz` sin su `pytest.ini` | Ejecuta desde la raíz: `E2E=1 pytest test/interfaz` |
+| `Unknown pytest.mark.ui` | Se ejecuta desde una carpeta sin el `pytest.ini` de la raíz | Ejecuta desde la raíz: `E2E=1 pytest test/interfaz test -m ui` |
 | Un test ve datos de otro | Las BDs no se truncan entre tests | Usa nombres/ids únicos y filtra por ellos |
 | `g._login_user` cacheado | Flask-Login cachea el usuario en el app context | `g.pop('_login_user', None)` al cambiar de actor |
 | `Multiple primary key defined` en logs | `rol_model._asegurar_schema` se ejecuta en cada arranque | Ruido conocido; no afecta los tests |
@@ -642,39 +716,60 @@ documenta el fallo y su diagnóstico; no se maquilla.
 - [ ] `pytest -m api` cubre permisos y POST inválidos.
 - [ ] `pytest -m smoke` pasa en segundos.
 - [ ] `E2E=1 pytest test/interfaz` pasa (si aplica).
+- [ ] `E2E=1 pytest test -m ui` pasa (si aplica).
 - [ ] `pytest -m acceptance` cuenta el flujo completo.
-- [ ] `pytest -q` completo en verde.
-- [ ] `ruff check --select E9,F63,F7,F82 app test` sin errores.
+- [ ] `pytest -q` completo en verde (referencia actual: 1435 passed en la suite funcional y 55 en E2E).
+- [ ] `ruff check --select E9,F63,F7,F82 app test test` sin errores.
 - [ ] Cada caso tiene ID y fila en la matriz.
 - [ ] Las evidencias están en `docs/pruebas/evidencias/`.
 
 ---
 
-## 13. Hallazgos abiertos (documentados, no ocultos)
+## 13. Hallazgos corregidos y deuda conocida
 
-1. **GU-API-06 — nombre base sin validar en `crear`.**
-   `guion_controller.crear` arma `"nombre - fecha"` antes de validar, así que un
-   nombre vacío o de 1–2 caracteres pasa la validación del modelo. Los tres
-   casos están marcados `xfail` en `test/backend/test_guion_rutas.py`. La
-   corrección recomendada es validar el nombre base **antes** de concatenar la
-   fecha.
+1. **GU-API-06 — nombre base sin validar en `crear` (corregido).**
+   `guion_controller.crear` ahora valida el nombre base antes de concatenar la
+   fecha. Un nombre vacío o de 1–2 caracteres vuelve al formulario con estado
+   200 y no escribe en la BD. Los tres casos de
+   `test/backend/test_guion_rutas.py` pasan sin xfail.
 
-2. **Esquema `seguridad` escrito a mano en algunos modelos.**
+2. **REP-SEC-01 — autorización de reportes (corregido).**
+   Todos los endpoints de `/reportes` usan el mapa `REPORTES` con
+   `reportes.view`. El permiso se añadió al catálogo, a `seguridad.sql` y a los
+   roles Superadmin y Administrador. Un GET sin permiso redirige al dashboard;
+   un POST devuelve 403. Las pruebas cubren ambos casos.
+
+3. **BAL-DAT-01 — pagos de ejemplo inactivos (corregido).**
+   Los 8 pagos del dump ahora tienen `estado = 0`, suman 141.000,00 y el
+   balance inicial los incluye. La prueba de integración verifica el conteo y
+   el monto; ya no hay xfail.
+
+4. **Esquema `seguridad` escrito a mano en algunos modelos (deuda).**
    `mantenimiento_model`, `inventario_model`, `bitacora_model` y `tarea_model`
-   todavía tienen `seguridad.usuarios` fijo. En los clones `*_test` eso puede
-   leer la base real o fallar en silencio. Deben calificarse con
-   `DATABASE_CONFIG['seguridad']['database']`, como ya se hizo en
+   todavía tienen `seguridad.usuarios` fijo. En las pruebas se redirige con
+   `DictCursorTest` y `soporte_pruebas.redirigir_esquemas`, así que no se toca
+   la base real, pero conviene calificarlo con
+   `DATABASE_CONFIG['seguridad']['database']` como ya se hizo en
    `reportes_catalogo.py`, `reportes_data.py` y `reportes_controller.py`.
 
-3. **Presencia SocketIO en memoria.** Solo es válida con `-w 1`; no es un bug de
+5. **Presencia SocketIO en memoria.** Solo es válida con `-w 1`; no es un bug de
    las pruebas, pero conviene recordarlo al escalar.
+
+6. **Ruido de `rol_model._asegurar_schema`.** Intenta añadir una clave primaria
+   existente y registra `Multiple primary key defined` en cada arranque. Es
+   ruido de logs, no un fallo de prueba.
+
+6. **Dos sesiones de pytest a la vez.** Cada sesión elimina y recrea
+   `estadio_db_test` y `seguridad_test`. Si dos sesiones se solapan, una puede
+   ver tablas a medio crear. Ejecuta una sola sesión a la vez; los comandos de
+   evidencia de esta guía ya lo respetan.
 
 ---
 
 ## Anexo — Plantilla rápida para un módulo nuevo
 
 ```python
-# test/unitarias/test_mimodulo_validaciones.py
+# test/unitarias/test_mimodulo_unitarias.py
 import pytest
 pytestmark = pytest.mark.unit
 
